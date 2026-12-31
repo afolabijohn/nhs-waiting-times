@@ -1,5 +1,7 @@
 # How long will I really wait for NHS treatment, and does it depend on where I live?
 
+**[Read the plain-English explanation, and look up your own area and treatment](https://afolabijohn.github.io/waiting.html)**
+
 **For half the people who finished waiting in October 2026, it took about 10 weeks or less. And yes, it depends on where you live, but it depends even more on what you need treated.**
 
 ## Results

@@ -67,3 +67,13 @@ def test_only_the_place_prediction_depends_on_a_choice():
     keys = pd.read_csv(OUT / "predictions.csv").key
     changed = {(v, k) for v in c.index for k in keys if c.loc[v, k] != c.loc["Main", k]}
     assert changed == {("Use the 36 wider NHS areas (ICBs)", "place_matters")}
+
+
+def test_page_data_matches_the_results():
+    page, areas = json.loads((OUT / "explainer.json").read_text()), pd.read_csv(OUT / "areas.csv").set_index("name")
+    assert len(page["areas"]) == 106
+    for a in page["areas"]:
+        people, middle, twenty, nine_in_ten = a["waits"]["all"]
+        row = areas.loc[a["name"]]
+        assert people == row.finished and middle == pytest.approx(row.middle_wait, abs=.006) and a["same"] == pytest.approx(row.same_mix_wait, abs=.006)
+        assert twenty == sorted(twenty) and twenty[9] - .1 <= middle <= twenty[10] + .1 and twenty[17] <= nine_in_ten <= twenty[18]

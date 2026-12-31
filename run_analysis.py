@@ -52,6 +52,28 @@ def patchy_areas(ago: pd.DataFrame, missing: pd.DataFrame) -> list[str]:
     return sorted(share[share >= .2].index.tolist() + list(MISSING_BOTH_YEARS))
 
 
+def explainer(now: pd.DataFrame, areas: pd.DataFrame, history: pd.DataFrame) -> dict:
+    """What the web page draws: for every area and treatment, how long 20 typical people waited.
+
+    The 20 people stand for equal slices of everyone who finished: the first waited as long as
+    the 2.5% point, the next the 7.5% point, and so on. Groups under 100 people are left out.
+    """
+    specialties = sorted(now.specialty.unique())
+    done = now[now.kind.isin(FINISHED)]
+
+    def waits(rows: pd.DataFrame) -> dict:
+        def one(b):
+            return [int(b.sum()), round(percentile(b), 2), [round(percentile(b, (i + .5) / 20), 1) for i in range(20)], round(percentile(b, .9), 1)]
+        groups = rows.groupby("specialty")[WEEKS].sum()
+        return {"all": one(groups.sum())} | {str(specialties.index(k)): one(b) for k, b in groups.iterrows() if b.sum() >= 100}
+
+    places = [{"name": r["name"], "patchy": bool(r.patchy), "same": round(r.same_mix_wait, 2), "waits": waits(done[done.area == r.area])}
+              for _, r in areas.sort_values("name").iterrows()]
+    past = history.dropna(subset=["within_18"])
+    return {"specialties": specialties, "england": waits(done), "areas": places,
+            "history": [past.month.tolist(), past.within_18.round(4).tolist()]}
+
+
 def table(df: pd.DataFrame) -> str:
     cols = list(df.columns)
     return "\n".join(["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols), *("| " + " | ".join(str(v) for v in r) + " |" for r in df.itertuples(index=False))])
@@ -111,6 +133,8 @@ def main() -> None:
     preds.to_csv(OUT / "predictions.csv", index=False)
     checks.to_csv(OUT / "robustness.csv", index=False)
     (OUT / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+
+    (OUT / "explainer.json").write_text(json.dumps(explainer(now, areas, history), separators=(",", ":")) + "\n")
 
     md = ["# Results", "", "Source: NHS England, October 2026. Waits in weeks. Unless stated, for people who finished waiting that month.", ""]
     england = pd.DataFrame(summary["england"]).T.rename_axis("group").reset_index()
